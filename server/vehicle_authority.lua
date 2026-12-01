@@ -113,6 +113,32 @@ exports('RegisterAuthorizedVehicle',function(entity,plate,model,authorizedDispla
     byEntity[entity]=entry
     return true
 end)
+
+-- A server resource must first authorize the spawn and register its entity.
+-- Nil leaves delivery to the calling resource's existing client provider.
+exports('GiveAuthorizedVehicleKeys', function(src, entity, clientSpawn)
+    if ZlomaCore.DetectKeys() ~= 'qbx_vehiclekeys' then return nil end
+
+    local entry = byEntity[entity]
+    if not entry or entry.resource ~= GetInvokingResource() or not actual(entry)
+        or type(src) ~= 'number' or not GetPlayerName(src)
+        or GetPlayerRoutingBucket(src) ~= entry.bucket
+        or (clientSpawn and NetworkGetEntityOwner(entity) ~= src) then
+        return false, 'unverified_key_recipient_or_vehicle'
+    end
+    if GetResourceState('qbx_vehiclekeys') ~= 'started' then
+        return false, 'qbx_vehiclekeys_unavailable'
+    end
+
+    local ok, hasKeys = pcall(function()
+        exports.qbx_vehiclekeys:GiveKeys(src, entity)
+        return exports.qbx_vehiclekeys:HasKeys(src, entity)
+    end)
+    if not ok then return false, tostring(hasKeys) end
+    if hasKeys ~= true then return false, 'qbx_vehiclekeys_grant_unconfirmed' end
+    return true
+end)
+
 -- Resolvers are private server callbacks registered by the owning product.
 -- They read current DB/access rules; a bag or physical plate never creates a binding.
 exports('RegisterVehicleContextResolver',function(resolver)
