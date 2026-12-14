@@ -252,10 +252,11 @@ exports('GiveKeys', function(plate, vehicleEntity)
     return success
 end)
 
--- EXPORT: RemoveKeys(plate) - Remove vehicle keys from player
+-- EXPORT: RemoveKeys(plate, vehicleModel) - Remove vehicle keys from player
 -- plate: Vehicle plate number
+-- vehicleModel: Optional model label captured before deletion for qs-vehiclekeys
 -- Returns: true if successful, false otherwise
-exports('RemoveKeys', function(plate)
+exports('RemoveKeys', function(plate, vehicleModel)
     if not plate then
         print("^1[ZLOMA ERROR]^0 RemoveKeys - Plate is required")
         return false
@@ -310,22 +311,24 @@ exports('RemoveKeys', function(plate)
         ZlomaCore.Debug(string.format("qbx_vehiclekeys: RemoveKeys not supported for plate %s", plate))
     
     elseif KeysType == 'qs-vehiclekeys' then
-        local vehicle = nil
-        local nearbyVehicles = GetGamePool('CVehicle')
-        local normalizedPlate = plate:gsub('^%s*(.-)%s*$', '%1'):upper()
-        for _, veh in ipairs(nearbyVehicles) do
-            if DoesEntityExist(veh) then
-                local vehPlate = GetVehicleNumberPlateText(veh)
-                if vehPlate and vehPlate:gsub('^%s*(.-)%s*$', '%1'):upper() == normalizedPlate then
-                    vehicle = veh
-                    break
+        local model = vehicleModel
+        if type(model) ~= 'string' or not model:find('%S') then
+            local normalizedPlate = plate:gsub('^%s*(.-)%s*$', '%1'):upper()
+            for _, vehicle in ipairs(GetGamePool('CVehicle')) do
+                if DoesEntityExist(vehicle) then
+                    local vehiclePlate = GetVehicleNumberPlateText(vehicle)
+                    if vehiclePlate and vehiclePlate:gsub('^%s*(.-)%s*$', '%1'):upper() == normalizedPlate then
+                        model = GetDisplayNameFromVehicleModel(GetEntityModel(vehicle))
+                        break
+                    end
                 end
             end
         end
-        local model = vehicle and GetDisplayNameFromVehicleModel(GetEntityModel(vehicle)) or ''
-        exports['qs-vehiclekeys']:RemoveKeys(plate, model)
-        success = true
-        ZlomaCore.Debug(string.format("qs-vehiclekeys: Removed keys for plate %s", plate))
+        if type(model) ~= 'string' or not model:find('%S') then return false end
+        success = exports['qs-vehiclekeys']:RemoveKeys(plate, model) ~= false
+        if success then
+            ZlomaCore.Debug(string.format("qs-vehiclekeys: Removed keys for plate %s", plate))
+        end
     
     elseif KeysType == 'tgiann-hotwire' then
         -- tgiann-hotwire does not have a remove keys function
